@@ -8,6 +8,7 @@ Item {
 
     property bool hasDevice: false
     property bool connected: false
+    property string brand: "google"
     property string deviceName: "Teléfono Android"
     property string connectionType: "Desconectado"
     property int batteryLevel: -1
@@ -16,6 +17,7 @@ Item {
     property string signalStrength: "Sin señal"
     property int signalLevel: 0
     property int notificationsCount: 0
+    property string phoneWallpaper: ""
 
     // KDE Connect
     property bool kdeconnectAvailable: false
@@ -64,6 +66,7 @@ Item {
                     var s = JSON.parse(line)
                     service.hasDevice = Boolean(s.hasDevice)
                     service.connected = Boolean(s.connected)
+                    if (s.brand) service.brand = s.brand
                     if (s.deviceName) service.deviceName = s.deviceName
                     service.connectionType = s.connectionType || "Desconectado"
                     service.batteryLevel = (s.batteryLevel !== undefined) ? s.batteryLevel : -1
@@ -72,6 +75,7 @@ Item {
                     service.signalStrength = s.signalStrength || "Sin señal"
                     service.signalLevel = (s.signalLevel !== undefined) ? s.signalLevel : 0
                     service.notificationsCount = (s.notificationsCount !== undefined) ? s.notificationsCount : 0
+                    if (s.wallpaperPath !== undefined) service.phoneWallpaper = s.wallpaperPath
 
                     if (s.kdeconnect) {
                         service.kdeconnectAvailable = Boolean(s.kdeconnect.available)

@@ -82,6 +82,7 @@ def check_adb():
         "authorized": False,
         "deviceId": "",
         "deviceName": "",
+        "manufacturer": "",
         "connectionType": "Desconectado",
         "batteryLevel": -1,
         "isCharging": False,
@@ -142,6 +143,23 @@ def check_adb():
             if m_match:
                 adb_info["deviceName"] = m_match.group(1).replace("_", " ")
             adb_info["connectionType"] = "Wi-Fi" if ("tcp" in dev_id or ":" in dev_id) else "USB"
+            try:
+                # Query friendly brand marketing name (e.g. Nothing Phone (3))
+                brand_name_out = subprocess.check_output(
+                    ["adb", "-s", dev_id, "shell", "getprop ro.product.brand_device_name || getprop ro.product.marketname"],
+                    stderr=subprocess.DEVNULL, timeout=2
+                ).decode().strip()
+                if brand_name_out:
+                    adb_info["deviceName"] = brand_name_out
+
+                mf_out = subprocess.check_output(
+                    ["adb", "-s", dev_id, "shell", "getprop", "ro.product.manufacturer"],
+                    stderr=subprocess.DEVNULL, timeout=2
+                ).decode().strip()
+                if mf_out:
+                    adb_info["manufacturer"] = mf_out
+            except Exception:
+                pass
             break
         elif status == "unauthorized":
             adb_info["available"] = True
@@ -213,6 +231,83 @@ def check_adb():
 
     return adb_info
 
+def detect_brand(manufacturer="", device_name=""):
+    combined = f"{manufacturer} {device_name}".lower()
+    if "nothing" in combined:
+        return "nothing"
+    elif "oneplus" in combined or "one plus" in combined:
+        return "oneplus"
+    elif "oppo" in combined:
+        return "oppo"
+    elif "realme" in combined:
+        return "realme"
+    elif "samsung" in combined or "galaxy" in combined:
+        return "samsung"
+    elif "xiaomi" in combined or "redmi" in combined or "poco" in combined:
+        return "xiaomi"
+    elif "pixel" in combined or "google" in combined:
+        return "google"
+    elif "apple" in combined or "iphone" in combined or "ipad" in combined:
+        return "apple"
+    elif "motorola" in combined or "moto" in combined:
+        return "motorola"
+    elif "sony" in combined or "xperia" in combined:
+        return "sony"
+    elif "huawei" in combined:
+        return "huawei"
+    elif "honor" in combined:
+        return "honor"
+    return "google"
+
+_wallpaper_thread_running = False
+_last_wallpaper_check = 0
+
+def check_and_extract_wallpaper(dev_id):
+    global _wallpaper_thread_running, _last_wallpaper_check
+    now = time.time()
+    cache_path = os.path.expanduser("~/.cache/quickshell/phone_wallpaper.png")
+
+    if os.path.exists(cache_path) and (now - _last_wallpaper_check < 60):
+        return
+
+    if _wallpaper_thread_running:
+        return
+
+    _last_wallpaper_check = now
+
+    def _worker():
+        global _wallpaper_thread_running
+        _wallpaper_thread_running = True
+        try:
+            dex_path = os.path.expanduser("~/.config/quickshell/tools/wallpaper_extractor/wallpaper_extractor.dex")
+            if not os.path.exists(dex_path):
+                return
+            os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+
+            # Ensure dex is pushed to phone
+            subprocess.run(
+                ["adb", "-s", dev_id, "push", dex_path, "/data/local/tmp/wallpaper_extractor.dex"],
+                capture_output=True, timeout=3
+            )
+
+            # Stream wallpaper to temp file
+            tmp_cache = cache_path + ".tmp"
+            with open(tmp_cache, "wb") as f:
+                subprocess.run(
+                    ["adb", "-s", dev_id, "exec-out", "CLASSPATH=/data/local/tmp/wallpaper_extractor.dex app_process /data/local/tmp WallpaperExtractor"],
+                    stdout=f, timeout=6
+                )
+            if os.path.exists(tmp_cache) and os.path.getsize(tmp_cache) > 1024:
+                os.replace(tmp_cache, cache_path)
+                emit_state(get_phone_state())
+        except Exception:
+            pass
+        finally:
+            _wallpaper_thread_running = False
+
+    t = threading.Thread(target=_worker, daemon=True)
+    t.start()
+
 def get_phone_state():
     adb_data = check_adb()
     kc_data = check_kdeconnect()
@@ -220,12 +315,27 @@ def get_phone_state():
     has_device = adb_data["available"] or kc_data["available"]
     connected = (adb_data["authorized"]) or (kc_data["paired"] and kc_data["reachable"])
 
-    # Determine display name
+    # Determine display name (prefer friendly user-set name from KDE Connect or ADB marketing name)
     name = "Teléfono Android"
-    if adb_data["deviceName"]:
-        name = adb_data["deviceName"]
-    elif kc_data["deviceName"]:
+    if kc_data["deviceName"]:
         name = kc_data["deviceName"]
+    elif adb_data["deviceName"]:
+        name = adb_data["deviceName"]
+
+    brand = detect_brand(adb_data.get("manufacturer", ""), name)
+
+    # Check for live mock override file
+    mock_file = os.path.expanduser("~/.config/quickshell/services/brand_override.json")
+    if os.path.exists(mock_file):
+        try:
+            with open(mock_file, "r") as mf:
+                mdata = json.load(mf)
+                if mdata.get("brand"):
+                    brand = mdata["brand"]
+                if mdata.get("deviceName"):
+                    name = mdata["deviceName"]
+        except Exception:
+            pass
 
     # Connection type
     conn_type = "Desconectado"
@@ -242,8 +352,17 @@ def get_phone_state():
     signal_level = adb_data["signalLevel"]
     notifications = adb_data["notificationsCount"]
 
+    wallpaper_path = ""
+    cache_path = os.path.expanduser("~/.cache/quickshell/phone_wallpaper.png")
+    if os.path.exists(cache_path):
+        wallpaper_path = cache_path
+
+    if adb_data["authorized"]:
+        check_and_extract_wallpaper(adb_data["deviceId"])
+
     return {
         "hasDevice": has_device,
+        "brand": brand,
         "deviceName": name,
         "connected": connected,
         "connectionType": conn_type,
@@ -253,6 +372,7 @@ def get_phone_state():
         "signalStrength": signal_strength,
         "signalLevel": signal_level,
         "notificationsCount": notifications,
+        "wallpaperPath": wallpaper_path,
         "kdeconnect": kc_data,
         "adb": adb_data
     }

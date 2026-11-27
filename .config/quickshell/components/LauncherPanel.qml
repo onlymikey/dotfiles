@@ -15,8 +15,8 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell"
     anchors { top: true; bottom: true; left: true }
-    margins { top: 40; bottom: 10; left: root.launcherVisible ? 6 : -Math.round(460 * UIScale.scale) }
-    implicitWidth: Math.round(420 * UIScale.scale)
+    margins { top: 40; bottom: 10; left: root.launcherVisible ? 6 : -Math.round(480 * UIScale.scale) }
+    implicitWidth: Math.round(440 * UIScale.scale)
     color: "transparent"
     focusable: true
     property int kbFocusMode: root.launcherVisible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
@@ -44,13 +44,14 @@ PanelWindow {
                     spacing: Spacing.xs
                     Rectangle {
                         Layout.fillWidth: true
+                        Layout.preferredWidth: 100
                         Layout.fillHeight: true
                         radius: Radius.mediumSmall
                         color: root.activeTab === 0 ? Qt.rgba(root.walColor5.r, root.walColor5.g, root.walColor5.b, 0.2) : "transparent"
                         Behavior on color { ColorAnimation { duration: Animations.fast } }
                         RowLayout {
                             anchors.centerIn: parent
-                            spacing: 6
+                            spacing: 5
                             Text {
                                 text: Icons.launcherTabApps
                                 color: root.activeTab === 0 ? root.walColor5 : root.walColor8
@@ -76,13 +77,14 @@ PanelWindow {
                     }
                     Rectangle {
                         Layout.fillWidth: true
+                        Layout.preferredWidth: 115
                         Layout.fillHeight: true
                         radius: Radius.mediumSmall
                         color: root.activeTab === 1 ? Qt.rgba(root.walColor13.r, root.walColor13.g, root.walColor13.b, 0.2) : "transparent"
                         Behavior on color { ColorAnimation { duration: Animations.fast } }
                         RowLayout {
                             anchors.centerIn: parent
-                            spacing: 6
+                            spacing: 5
                             Text {
                                 text: Icons.launcherTabWallpapers
                                 color: root.activeTab === 1 ? root.walColor13 : root.walColor8
@@ -109,6 +111,7 @@ PanelWindow {
                     }
                     Rectangle {
                         Layout.fillWidth: true
+                        Layout.preferredWidth: 155
                         Layout.fillHeight: true
                         radius: Radius.mediumSmall
 
@@ -120,7 +123,7 @@ PanelWindow {
 
                         RowLayout {
                             anchors.centerIn: parent
-                            spacing: 6
+                            spacing: 5
 
                             Text {
                                 text: Icons.launcherTabClipboard
@@ -135,6 +138,7 @@ PanelWindow {
                                 font.pixelSize: Typography.sizeBodyMedium
                                 font.bold: root.activeTab === 2
                                 font.family: Typography.defaultFamily
+                                elide: Text.ElideRight
                             }
                         }
 

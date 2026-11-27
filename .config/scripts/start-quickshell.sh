@@ -5,4 +5,4 @@ export QT_AUTO_SCREEN_SCALE_FACTOR=0
 export QT_ENABLE_HIGHDPI_SCALING=0
 export QT_FONT_DPI=96
 
-pkill quickshell; nohup quickshell &>/dev/null &
+pkill quickshell; setsid -f quickshell -p ~/.config/quickshell &>/dev/null

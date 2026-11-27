@@ -248,6 +248,7 @@ ShellRoot {
 
     property color walBackground: "#1e1e2e"
     property color walForeground: "#cdd6f4"
+    property color walColor0: "#181825"
     property color walColor1: "#f38ba8"
     property color walColor2: "#a6e3a1"
     property color walColor4: "#f9e2af"
@@ -639,6 +640,7 @@ function reloadClipboard() {
                         root.walForeground = json.special.foreground || root.walForeground
                     }
                     if (json.colors) {
+                        root.walColor0 = json.colors.color0 || root.walColor0
                         root.walColor1 = json.colors.color1 || root.walColor1
                         root.walColor2 = json.colors.color2 || root.walColor2
                         root.walColor4 = json.colors.color4 || root.walColor4
